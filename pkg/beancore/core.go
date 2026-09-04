@@ -14,9 +14,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hmans/beans/internal/search"
 	"github.com/hmans/beans/pkg/bean"
 	"github.com/hmans/beans/pkg/config"
-	"github.com/hmans/beans/internal/search"
 )
 
 const BeansDir = ".beans"
@@ -48,20 +48,20 @@ type Core struct {
 	config *config.Config // project configuration
 
 	// In-memory state
-	mu             sync.RWMutex
-	beans          map[string]*bean.Bean // ID -> Bean
-	dirty          map[string]bool       // IDs of beans modified in runtime but not yet persisted to disk
-	worktreeLinks  map[string]string     // bean ID -> worktree path (beans linked to a worktree)
+	mu            sync.RWMutex
+	beans         map[string]*bean.Bean // ID -> Bean
+	dirty         map[string]bool       // IDs of beans modified in runtime but not yet persisted to disk
+	worktreeLinks map[string]string     // bean ID -> worktree path (beans linked to a worktree)
 
 	// Search index (optional, lazy-initialized)
 	searchIndex *search.Index
 
 	// File watching (optional)
-	watching          bool
-	done              chan struct{}
-	onChange          func() // callback when beans change (legacy API)
+	watching               bool
+	done                   chan struct{}
+	onChange               func()                      // callback when beans change (legacy API)
 	worktreeWatchers       map[string]*worktreeWatcher // worktree path -> watcher
-	onWorktreeBeansChanged func() // called when worktree bean files change
+	onWorktreeBeansChanged func()                      // called when worktree bean files change
 
 	// Event subscribers (for channel-based API)
 	subscribers map[uint64]*subscription
@@ -75,13 +75,13 @@ type Core struct {
 // New creates a new Core with the given root path and configuration.
 func New(root string, cfg *config.Config) *Core {
 	return &Core{
-		root:        root,
-		config:      cfg,
+		root:          root,
+		config:        cfg,
 		beans:         make(map[string]*bean.Bean),
 		dirty:         make(map[string]bool),
 		worktreeLinks: make(map[string]string),
-		subscribers: make(map[uint64]*subscription),
-		warnWriter:  os.Stderr,
+		subscribers:   make(map[uint64]*subscription),
+		warnWriter:    os.Stderr,
 	}
 }
 
@@ -507,6 +507,23 @@ func (c *Core) Create(b *bean.Bean, opts ...UpdateOption) error {
 	now := time.Now().UTC().Truncate(time.Second)
 	b.CreatedAt = &now
 	b.UpdatedAt = &now
+
+	if c.config != nil && c.config.Beans.OKF {
+		if b.Extra == nil {
+			b.Extra = map[string]any{}
+		}
+		b.Extra["id"] = b.ID
+		actor := os.Getenv("BEANS_ACTOR")
+		if actor == "" {
+			actor = "process:delta-beans"
+		}
+		if _, exists := b.Extra["generated"]; !exists {
+			b.Extra["generated"] = map[string]any{"by": actor, "at": now.Format(time.RFC3339)}
+		}
+		if _, exists := b.Extra["delta"]; !exists {
+			b.Extra["delta"] = map[string]any{"authored_by": []string{actor}}
+		}
+	}
 
 	if o.persist {
 		// Write to disk

@@ -172,6 +172,8 @@ type Config struct {
 
 // BeansConfig defines settings for bean creation.
 type BeansConfig struct {
+	// OKF adds provenance to newly created beans; workflow status is unchanged.
+	OKF bool `yaml:"okf,omitempty"`
 	// Path is the path to the beans directory (relative to config file location)
 	Path           string `yaml:"path,omitempty"`
 	Prefix         string `yaml:"prefix"`
