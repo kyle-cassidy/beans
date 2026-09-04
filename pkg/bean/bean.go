@@ -164,21 +164,28 @@ type Bean struct {
 
 	// BlockedBy is a list of bean IDs that are blocking this bean.
 	BlockedBy []string `yaml:"blocked_by,omitempty" json:"blocked_by,omitempty"`
+
+	// Extra holds front matter keys beans does not interpret (e.g. OKF/AIX
+	// provenance: id, generated, verified, links, sources, delta:*). They are
+	// preserved verbatim across Parse/Render so external conventions survive
+	// `beans update` (OKF §4.1 / AIX §5.5: consumers MUST preserve unknown keys).
+	Extra map[string]any `yaml:"-" json:"extra,omitempty"`
 }
 
 // frontMatter is the subset of Bean that gets serialized to YAML front matter.
 type frontMatter struct {
-	Title     string     `yaml:"title"`
-	Status    string     `yaml:"status"`
-	Type      string     `yaml:"type,omitempty"`
-	Priority  string     `yaml:"priority,omitempty"`
-	Tags      []string   `yaml:"tags,omitempty"`
-	CreatedAt *time.Time `yaml:"created_at,omitempty"`
-	UpdatedAt *time.Time `yaml:"updated_at,omitempty"`
-	Order     string     `yaml:"order,omitempty"`
-	Parent    string     `yaml:"parent,omitempty"`
-	Blocking  []string   `yaml:"blocking,omitempty"`
-	BlockedBy []string   `yaml:"blocked_by,omitempty"`
+	Title     string         `yaml:"title"`
+	Status    string         `yaml:"status"`
+	Type      string         `yaml:"type,omitempty"`
+	Priority  string         `yaml:"priority,omitempty"`
+	Tags      []string       `yaml:"tags,omitempty"`
+	CreatedAt *time.Time     `yaml:"created_at,omitempty"`
+	UpdatedAt *time.Time     `yaml:"updated_at,omitempty"`
+	Order     string         `yaml:"order,omitempty"`
+	Parent    string         `yaml:"parent,omitempty"`
+	Blocking  []string       `yaml:"blocking,omitempty"`
+	BlockedBy []string       `yaml:"blocked_by,omitempty"`
+	Extra     map[string]any `yaml:",inline"`
 }
 
 // Parse reads a bean from a reader (markdown with YAML front matter).
@@ -205,22 +212,24 @@ func Parse(r io.Reader) (*Bean, error) {
 		Parent:    fm.Parent,
 		Blocking:  fm.Blocking,
 		BlockedBy: fm.BlockedBy,
+		Extra:     fm.Extra,
 	}, nil
 }
 
 // renderFrontMatter is used for YAML output with yaml.v3 (supports custom marshalers).
 type renderFrontMatter struct {
-	Title     string     `yaml:"title"`
-	Status    string     `yaml:"status"`
-	Type      string     `yaml:"type,omitempty"`
-	Priority  string     `yaml:"priority,omitempty"`
-	Tags      []string   `yaml:"tags,omitempty"`
-	CreatedAt *time.Time `yaml:"created_at,omitempty"`
-	UpdatedAt *time.Time `yaml:"updated_at,omitempty"`
-	Order     string     `yaml:"order,omitempty"`
-	Parent    string     `yaml:"parent,omitempty"`
-	Blocking  []string   `yaml:"blocking,omitempty"`
-	BlockedBy []string   `yaml:"blocked_by,omitempty"`
+	Title     string         `yaml:"title"`
+	Status    string         `yaml:"status"`
+	Type      string         `yaml:"type,omitempty"`
+	Priority  string         `yaml:"priority,omitempty"`
+	Tags      []string       `yaml:"tags,omitempty"`
+	CreatedAt *time.Time     `yaml:"created_at,omitempty"`
+	UpdatedAt *time.Time     `yaml:"updated_at,omitempty"`
+	Order     string         `yaml:"order,omitempty"`
+	Parent    string         `yaml:"parent,omitempty"`
+	Blocking  []string       `yaml:"blocking,omitempty"`
+	BlockedBy []string       `yaml:"blocked_by,omitempty"`
+	Extra     map[string]any `yaml:",inline"`
 }
 
 // Render serializes the bean back to markdown with YAML front matter.
@@ -237,6 +246,7 @@ func (b *Bean) Render() ([]byte, error) {
 		Parent:    b.Parent,
 		Blocking:  b.Blocking,
 		BlockedBy: b.BlockedBy,
+		Extra:     b.Extra,
 	}
 
 	fmBytes, err := yaml.Marshal(&fm)
